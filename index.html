@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>LoadIQ — Demand Intelligence</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0a0e0a;
+    --surface: #111612;
+    --surface2: #181e18;
+    --surface3: #1f2820;
+    --border: #2a3428;
+    --accent: #7dff6b;
+    --accent2: #4ecf3a;
+    --accent-dim: rgba(125,255,107,0.12);
+    --accent-glow: rgba(125,255,107,0.25);
+    --text: #e8f0e6;
+    --text2: #8fa88a;
+    --text3: #5a6e56;
+    --warn: #f5a623;
+    --warn-dim: rgba(245,166,35,0.12);
+    --danger: #ff5b5b;
+    --danger-dim: rgba(255,91,91,0.12);
+    --blue: #5bc8ff;
+    --blue-dim: rgba(91,200,255,0.12);
+    --radius: 14px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    font-size: 14px;
+  }
+
+  /* NOISE OVERLAY */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none; z-index: 9999; opacity: 0.4;
+  }
+
+  /* TOP NAV */
+  nav {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 18px 32px;
+    border-bottom: 1px solid var(--border);
+    background: rgba(10,14,10,0.95);
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  .logo {
+    font-family: 'Syne', sans-serif;
+    font-weight: 800; font-size: 20px;
+    letter-spacing: -0.5px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .logo-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 12px var(--accent);
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.6;transform:scale(0.85)} }
+  .logo span { color: var(--accent); }
+  .logo sub { font-size: 10px; color: var(--text3); font-weight: 400; margin-left: 2px; vertical-align: bottom; }
+
+  /* MODE SWITCHER */
+  .mode-switcher {
+    display: flex; background: var(--surface2);
+    border: 1px solid var(--border); border-radius: 100px;
+    padding: 4px; gap: 2px;
+  }
+  .mode-btn {
+    padding: 7px 20px; border-radius: 100px; border: none;
+    cursor: pointer; font-family: 'DM Sans', sans-serif;
+    font-size: 13px; font-weight: 500; transition: all 0.25s;
+    background: transparent; color: var(--text2);
+  }
+  .mode-btn.active {
+    background: var(--accent); color: #0a0e0a; font-weight: 600;
+  }
+
+  /* LAYOUT */
+  .app { display: grid; grid-template-columns: 320px 1fr; min-height: calc(100vh - 65px); }
+
+  /* LEFT PANEL */
+  .panel-left {
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    padding: 24px;
+    display: flex; flex-direction: column; gap: 24px;
+    overflow-y: auto; max-height: calc(100vh - 65px);
+  }
+
+  /* RIGHT PANEL */
+  .panel-right {
+    padding: 24px;
+    overflow-y: auto; max-height: calc(100vh - 65px);
+    display: flex; flex-direction: column; gap: 24px;
+  }
+
+  /* SECTION HEADERS */
+  .section-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 1.5px; text-transform: uppercase;
+    color: var(--text3); margin-bottom: 12px;
+  }
+
+  /* TARIFF BAND SELECTOR */
+  .tariff-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .tariff-btn {
+    padding: 10px 4px; text-align: center;
+    border: 1px solid var(--border); border-radius: var(--radius-sm);
+    cursor: pointer; transition: all 0.2s; background: var(--surface2);
+    font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700;
+    color: var(--text2);
+  }
+  .tariff-btn .rate { font-size: 10px; font-weight: 400; font-family: 'DM Sans', sans-serif; color: var(--text3); margin-top: 3px; }
+  .tariff-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .tariff-btn.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); }
+
+  /* APPLIANCE LIST */
+  .appliance-list { display: flex; flex-direction: column; gap: 8px; }
+  .appliance-item {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 12px;
+    display: flex; align-items: center; gap: 10px;
+    transition: border-color 0.2s;
+  }
+  .appliance-item:hover { border-color: var(--border); }
+  .appliance-icon { font-size: 18px; width: 28px; text-align: center; }
+  .appliance-info { flex: 1; min-width: 0; }
+  .appliance-name { font-size: 13px; font-weight: 500; truncate; }
+  .appliance-meta { font-size: 11px; color: var(--text3); margin-top: 2px; }
+  .appliance-controls { display: flex; align-items: center; gap: 6px; }
+  .qty-btn {
+    width: 24px; height: 24px; border-radius: 6px;
+    border: 1px solid var(--border); background: var(--surface3);
+    color: var(--text); cursor: pointer; font-size: 14px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .qty-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .qty-val { width: 20px; text-align: center; font-size: 13px; font-weight: 600; }
+  .remove-btn {
+    width: 22px; height: 22px; border-radius: 5px;
+    border: none; background: var(--danger-dim);
+    color: var(--danger); cursor: pointer; font-size: 13px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; margin-left: 4px;
+  }
+  .remove-btn:hover { background: var(--danger); color: white; }
+
+  /* HOURS SLIDER */
+  .hours-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .hours-row label { font-size: 11px; color: var(--text3); width: 55px; flex-shrink: 0; }
+  .hours-row input[type=range] {
+    flex: 1; accent-color: var(--accent); height: 3px;
+  }
+  .hours-val { font-size: 12px; font-weight: 600; color: var(--accent); width: 30px; text-align: right; }
+
+  /* ROOM SETUP */
+  .room-setup-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+  }
+  .room-counter-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .room-counter-row:last-child { border-bottom: none; padding-bottom: 0; }
+  .room-counter-row:first-child { padding-top: 0; }
+  .room-counter-label { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+  .room-counter-label .icon { font-size: 17px; }
+  .room-stepper { display: flex; align-items: center; gap: 8px; }
+  .step-btn {
+    width: 26px; height: 26px; border-radius: 7px;
+    border: 1px solid var(--border); background: var(--surface3);
+    color: var(--text); cursor: pointer; font-size: 15px;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s; line-height: 1;
+  }
+  .step-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .step-val { width: 22px; text-align: center; font-family: 'Syne', sans-serif; font-weight: 700; font-size: 15px; }
+
+  .btn-setup-done {
+    width: 100%; padding: 10px; border-radius: var(--radius-sm);
+    background: var(--accent); color: #0a0e0a;
+    border: none; cursor: pointer; font-weight: 700;
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    margin-top: 14px; transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .btn-setup-done:hover { background: #9fff91; }
+  .btn-edit-rooms {
+    font-size: 11px; color: var(--text3); background: none; border: none;
+    cursor: pointer; text-decoration: underline; padding: 0;
+    transition: color 0.2s;
+  }
+  .btn-edit-rooms:hover { color: var(--accent); }
+
+  /* ROOM TABS */
+  .room-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .room-tab {
+    padding: 6px 13px; border-radius: 100px;
+    border: 1px solid var(--border); background: var(--surface2);
+    cursor: pointer; font-size: 12px; color: var(--text3);
+    transition: all 0.25s; white-space: nowrap;
+    opacity: 0.5;
+  }
+  .room-tab:hover { border-color: var(--text2); color: var(--text2); opacity: 0.8; }
+  .room-tab.active {
+    border-color: var(--accent);
+    background: var(--accent-dim);
+    color: var(--accent); font-weight: 600;
+    opacity: 1;
+    box-shadow: 0 0 10px rgba(125,255,107,0.2);
+  }
+
+  /* ROOM APPLIANCE GROUPS */
+  .room-group {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden; margin-bottom: 10px;
+    transition: border-color 0.25s, box-shadow 0.25s, opacity 0.25s;
+    opacity: 0.45;
+  }
+  .room-group.active-room {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent), 0 0 18px rgba(125,255,107,0.18);
+    opacity: 1;
+  }
+  .room-group:not(.active-room):hover {
+    opacity: 0.7;
+  }
+  .room-group-header {
+    padding: 10px 14px; display: flex; align-items: center; justify-content: space-between;
+    cursor: pointer; background: var(--surface3);
+    border-bottom: 1px solid var(--border);
+    transition: background 0.2s;
+  }
+  .room-group.active-room .room-group-header {
+    background: rgba(125,255,107,0.06);
+  }
+  .room-group-title { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
+  .room-group.active-room .room-group-title { color: var(--accent); }
+  .room-group-meta { font-size: 11px; color: var(--text3); }
+  .room-group-body { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .room-group-body.collapsed { display: none; }
+
+  /* ADD APPLIANCE */
+  .add-section { }
+  .appliance-presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .preset-chip {
+    padding: 6px 12px; border-radius: 100px;
+    border: 1px solid var(--border); background: var(--surface2);
+    cursor: pointer; font-size: 12px; color: var(--text2);
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .preset-chip:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-dim); }
+
+  .custom-row { display: flex; gap: 8px; }
+  .input-field {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 9px 12px;
+    color: var(--text); font-family: 'DM Sans', sans-serif; font-size: 13px;
+    transition: border-color 0.2s; outline: none;
+  }
+  .input-field:focus { border-color: var(--accent); }
+  .input-field::placeholder { color: var(--text3); }
+  .btn-add {
+    padding: 9px 16px; border-radius: var(--radius-sm);
+    background: var(--accent); color: #0a0e0a;
+    border: none; cursor: pointer; font-weight: 700;
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    transition: all 0.2s; white-space: nowrap;
+  }
+  .btn-add:hover { background: #9fff91; transform: translateY(-1px); }
+
+  /* SUMMARY CARD */
+  .summary-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-card {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px;
+    position: relative; overflow: hidden;
+  }
+  .stat-card::before {
+    content: ''; position: absolute; top: 0; left: 0; right: 0;
+    height: 2px; background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    opacity: 0;  transition: opacity 0.3s;
+  }
+  .stat-card:hover::before { opacity: 1; }
+  .stat-label { font-size: 11px; color: var(--text3); letter-spacing: 0.5px; }
+  .stat-value {
+    font-family: 'Syne', sans-serif; font-size: 28px; font-weight: 800;
+    color: var(--accent); margin: 4px 0 2px;
+    line-height: 1;
+  }
+  .stat-sub { font-size: 11px; color: var(--text2); }
+
+  .stat-card.warn .stat-value { color: var(--warn); }
+  .stat-card.warn::before { background: linear-gradient(90deg, transparent, var(--warn), transparent); }
+
+  /* FORECAST CHART */
+  .chart-container {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px;
+  }
+  .chart-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+  .chart-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; }
+  .chart-legend { display: flex; gap: 16px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
+  .legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  canvas { width: 100% !important; }
+
+  /* AI RECOMMENDATION PANEL */
+  .ai-panel {
+    background: var(--surface2); border: 1px solid var(--border);
+    border-radius: var(--radius); overflow: hidden;
+  }
+  .ai-header {
+    padding: 16px 20px;
+    background: linear-gradient(135deg, rgba(125,255,107,0.07), rgba(78,207,58,0.03));
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .ai-title { font-family: 'Syne', sans-serif; font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 10px; }
+  /* PANEL TABS */
+  .panel-tab {
+    flex: 1; padding: 13px 16px; border: none; background: transparent;
+    color: var(--text3); cursor: pointer; font-family: 'Syne', sans-serif;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.5px;
+    transition: all 0.2s; border-right: 1px solid var(--border);
+  }
+  .panel-tab:last-child { border-right: none; }
+  .panel-tab:hover { color: var(--text2); background: var(--surface3); }
+  .panel-tab.active { color: var(--accent); background: rgba(125,255,107,0.05); border-bottom: 2px solid var(--accent); }
+
+  /* LOAD SCHEDULE */
+  .schedule-grid { display: grid; gap: 6px; }
+  .schedule-row { display: grid; grid-template-columns: 90px 1fr; align-items: center; gap: 10px; }
+  .schedule-label { font-size: 11px; color: var(--text3); text-align: right; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .schedule-track { height: 18px; background: var(--surface3); border-radius: 4px; overflow: hidden; position: relative; display: flex; }
+  .schedule-seg {
+    height: 100%; position: absolute; border-radius: 3px;
+    transition: opacity 0.2s;
+  }
+  .schedule-seg:hover { opacity: 0.85; }
+  .hour-labels { display: grid; grid-template-columns: 90px 1fr; gap: 10px; margin-bottom: 6px; }
+  .hour-ticks { display: flex; justify-content: space-between; }
+  .hour-tick { font-size: 9px; color: var(--text3); }
+
+  /* TOP CONSUMERS */
+  .top-consumer-row { margin-bottom: 12px; }
+  .top-consumer-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 5px; }
+  .top-consumer-name { font-size: 13px; font-weight: 500; display: flex; align-items: center; gap: 6px; }
+  .top-consumer-location { font-size: 10px; color: var(--text3); padding: 2px 7px; border-radius: 100px; background: var(--surface3); border: 1px solid var(--border); }
+  .top-consumer-kwh { font-family: 'Syne', sans-serif; font-size: 13px; font-weight: 700; color: var(--accent); }
+  .top-consumer-cost { font-size: 11px; color: var(--text3); }
+  .top-bar-track { height: 6px; background: var(--surface3); border-radius: 100px; overflow: hidden; }
+  .top-bar-fill { height: 100%; border-radius: 100px; transition: width 0.5s ease; }
+
+  /* RECOMMENDATION CARDS */
+  .rec-cards { display: flex; flex-direction: column; gap: 10px; }
+  .rec-card {
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 13px 14px;
+    border-left: 3px solid var(--accent);
+  }
+  .rec-card.warn { border-left-color: var(--warn); }
+  .rec-card.blue { border-left-color: var(--blue); }
+  .rec-card-title { font-size: 12px; font-weight: 700; font-family: 'Syne', sans-serif; margin-bottom: 5px; display: flex; align-items: center; gap: 7px; }
+  .rec-card-body { font-size: 12px; color: var(--text2); line-height: 1.65; }
+  .rec-saving { font-size: 11px; color: var(--accent); font-weight: 600; margin-top: 6px; }
+
+  .ai-badge {
+    font-size: 10px; padding: 3px 8px; border-radius: 100px;
+    background: var(--accent-dim); color: var(--accent);
+    border: 1px solid rgba(125,255,107,0.2); font-weight: 600;
+    letter-spacing: 0.5px;
+  }
+  .ai-body { padding: 20px; min-height: 120px; }
+  .ai-thinking {
+    display: flex; align-items: center; gap: 12px;
+    color: var(--text3); font-size: 13px;
+  }
+  .ai-dots span {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: var(--accent); margin: 0 2px;
+    animation: bounce 1.4s ease-in-out infinite;
+  }
+  .ai-dots span:nth-child(2) { animation-delay: 0.2s; }
+  .ai-dots span:nth-child(3) { animation-delay: 0.4s; }
+  @keyframes bounce { 0%,80%,100%{transform:scale(0.6);opacity:0.4} 40%{transform:scale(1);opacity:1} }
+
+  .ai-content { font-size: 13.5px; line-height: 1.75; color: var(--text); }
+  .ai-content strong { color: var(--accent); font-weight: 600; }
+
+  .btn-analyze {
+    padding: 10px 20px; border-radius: var(--radius-sm);
+    background: transparent; border: 1px solid var(--accent);
+    color: var(--accent); cursor: pointer; font-weight: 600;
+    font-family: 'Syne', sans-serif; font-size: 12px;
+    transition: all 0.2s; letter-spacing: 0.5px;
+  }
+  .btn-analyze:hover { background: var(--accent-dim); transform: translateY(-1px); }
+  .btn-analyze:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* SCHOOL EXTRAS */
+  .source-grid { display: grid; grid-template-columns: repeat(3,1fr); gap: 10px; }
+  .source-card {
+    background: var(--surface3); border: 1px solid var(--border);
+    border-radius: var(--radius-sm); padding: 14px;
+  }
+  .source-icon { font-size: 22px; margin-bottom: 6px; }
+  .source-label { font-size: 11px; color: var(--text3); margin-bottom: 8px; }
+  .source-input {
+    width: 100%; background: var(--surface2); border: 1px solid var(--border);
+    border-radius: 6px; padding: 7px 10px; color: var(--text);
+    font-family: 'DM Sans', sans-serif; font-size: 13px; font-weight: 600;
+    outline: none; transition: border-color 0.2s;
+  }
+  .source-input:focus { border-color: var(--accent); }
+  .source-unit { font-size: 10px; color: var(--text3); margin-top: 4px; }
+
+  /* BREAKDOWN BAR */
+  .breakdown-bar { height: 8px; border-radius: 100px; overflow: hidden; display: flex; margin: 10px 0; }
+  .bar-seg { height: 100%; transition: width 0.5s ease; }
+
+  .breakdown-legend { display: flex; flex-wrap: wrap; gap: 10px; }
+  .bl-item { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text2); }
+  .bl-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+  /* PEAK ALERT */
+  .peak-alert {
+    background: var(--warn-dim); border: 1px solid rgba(245,166,35,0.25);
+    border-radius: var(--radius-sm); padding: 12px 14px;
+    display: flex; align-items: center; gap: 10px; font-size: 13px;
+  }
+  .peak-alert .icon { font-size: 18px; }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  /* EMPTY STATE */
+  .empty-state {
+    text-align: center; padding: 32px 20px;
+    color: var(--text3); font-size: 13px;
+  }
+  .empty-state .icon { font-size: 32px; margin-bottom: 10px; }
+
+  /* RESPONSIVE */
+  @media (max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    .panel-left { max-height: none; }
+    nav { padding: 14px 20px; }
+  }
+
+  /* SEARCH TABS */
+  .search-tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+  .search-tab { flex: 1; padding: 8px 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface3); color: var(--text2); cursor: pointer; font-size: 12px; font-weight: 500; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+  .search-tab:hover { border-color: var(--accent); color: var(--accent); }
+  .search-tab.active { border-color: var(--accent); background: var(--accent-dim); color: var(--accent); font-weight: 600; }
+  .search-row { display: flex; gap: 8px; }
+  .btn-lookup { padding: 9px 14px; border-radius: var(--radius-sm); background: var(--accent); color: #0a0e0a; border: none; cursor: pointer; font-weight: 700; font-family: 'Syne', sans-serif; font-size: 12px; transition: all 0.2s; white-space: nowrap; min-width: 72px; }
+  .btn-lookup:hover { background: #9fff91; }
+  .btn-lookup:disabled { opacity: 0.5; cursor: not-allowed; }
+  .lookup-card { margin-top: 10px; border-radius: var(--radius-sm); border: 1px solid var(--border); overflow: hidden; animation: fadeIn 0.3s ease; }
+  .lookup-card.found { border-color: rgba(125,255,107,0.3); }
+  .lookup-card.not-found { border-color: rgba(245,166,35,0.3); }
+  .lookup-card.error { border-color: rgba(255,91,91,0.25); }
+  .lookup-header { padding: 10px 12px; display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; }
+  .lookup-card.found .lookup-header { background: rgba(125,255,107,0.07); color: var(--accent); }
+  .lookup-card.not-found .lookup-header { background: rgba(245,166,35,0.07); color: var(--warn); }
+  .lookup-card.error .lookup-header { background: rgba(255,91,91,0.07); color: var(--danger); }
+  .lookup-body { padding: 12px; background: var(--surface3); }
+  .lookup-result-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .lookup-appliance-info { flex: 1; min-width: 0; }
+  .lookup-name { font-size: 13px; font-weight: 600; color: var(--text); margin-bottom: 3px; }
+  .lookup-detail { font-size: 11px; color: var(--text3); line-height: 1.5; }
+  .lookup-watt-badge { padding: 6px 14px; border-radius: var(--radius-sm); background: var(--accent-dim); border: 1px solid rgba(125,255,107,0.25); font-family: 'Syne', sans-serif; font-weight: 800; font-size: 18px; color: var(--accent); white-space: nowrap; text-align: center; }
+  .lookup-watt-badge small { display: block; font-size: 10px; font-weight: 400; font-family: 'DM Sans', sans-serif; color: var(--text3); }
+  .lookup-confidence { margin-top: 8px; font-size: 11px; color: var(--text3); display: flex; align-items: center; gap: 6px; }
+  .confidence-bar { flex: 1; height: 3px; background: var(--border); border-radius: 2px; overflow: hidden; }
+  .confidence-fill { height: 100%; border-radius: 2px; transition: width 0.5s ease; }
+  .lookup-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-confirm-add { flex: 1; padding: 9px; border-radius: var(--radius-sm); background: var(--accent); color: #0a0e0a; border: none; cursor: pointer; font-weight: 700; font-family: 'Syne', sans-serif; font-size: 12px; transition: all 0.2s; }
+  .btn-confirm-add:hover { background: #9fff91; }
+  .btn-edit-watts { padding: 9px 12px; border-radius: var(--radius-sm); background: transparent; border: 1px solid var(--border); color: var(--text2); cursor: pointer; font-size: 12px; font-family: 'DM Sans', sans-serif; transition: all 0.2s; }
+  .btn-edit-watts:hover { border-color: var(--accent); color: var(--accent); }
+  .watts-override-row { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+  .watts-override-row label { font-size: 11px; color: var(--text3); white-space: nowrap; }
+  .lookup-thinking { display: flex; align-items: center; gap: 10px; padding: 14px; color: var(--text3); font-size: 12px; background: var(--surface3); border-radius: var(--radius-sm); margin-top: 8px; }
+
+  .fade-in { animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from{opacity:0;transform:translateY(8px)} to{opacity:1;transform:none} }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Load<span>IQ</span><sub>by EcoHRZN</sub>
+  </div>
+  <div class="mode-switcher">
+    <button class="mode-btn active" onclick="setMode('household')">🏠 Household</button>
+    <button class="mode-btn" onclick="setMode('school')">🏫 School / SME</button>
+  </div>
+</nav>
+
+<div class="app">
+  <!-- LEFT PANEL -->
+  <div class="panel-left">
+
+    <!-- TARIFF BAND -->
+    <div>
+      <div class="section-title">Tariff Band</div>
+      <div class="tariff-grid" id="tariffGrid"></div>
+      <div style="margin-top:10px;font-size:11px;color:var(--text3)" id="tariffDesc"></div>
+    </div>
+
+    <!-- SCHOOL SOURCES (hidden in household mode) -->
+    <div id="schoolSources" style="display:none">
+      <div class="section-title">Energy Sources</div>
+      <div class="source-grid">
+        <div class="source-card">
+          <div class="source-icon">⚡</div>
+          <div class="source-label">Grid hrs/day</div>
+          <input class="source-input" type="number" id="gridHours" value="6" min="0" max="24" onchange="recalc()"/>
+        </div>
+        <div class="source-card">
+          <div class="source-icon">⛽</div>
+          <div class="source-label">Gen hrs/day</div>
+          <input class="source-input" type="number" id="genHours" value="8" min="0" max="24" onchange="recalc()"/>
+        </div>
+        <div class="source-card">
+          <div class="source-icon">☀️</div>
+          <div class="source-label">Solar kW</div>
+          <input class="source-input" type="number" id="solarKW" value="3" min="0" max="100" onchange="recalc()"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- SPACE SETUP -->
+    <div>
+      <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+        <span id="roomSetupLabel">Space Setup</span>
+        <button class="btn-edit-rooms" id="editRoomsBtn" onclick="editRooms()" style="display:none">Edit spaces</button>
+      </div>
+      <!-- STEP 1a: Household rooms -->
+      <div id="roomSetupPanel">
+        <div id="householdSetup">
+          <div class="room-setup-card">
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🛏️</span> Bedrooms</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('bedrooms',-1)">−</button>
+                <span class="step-val" id="val-bedrooms">2</span>
+                <button class="step-btn" onclick="stepRoom('bedrooms',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🛋️</span> Living Rooms</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('living',-1)">−</button>
+                <span class="step-val" id="val-living">1</span>
+                <button class="step-btn" onclick="stepRoom('living',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🍳</span> Kitchens</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('kitchens',-1)">−</button>
+                <span class="step-val" id="val-kitchens">1</span>
+                <button class="step-btn" onclick="stepRoom('kitchens',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🚽</span> Bathrooms</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('toilets',-1)">−</button>
+                <span class="step-val" id="val-toilets">1</span>
+                <button class="step-btn" onclick="stepRoom('toilets',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🏢</span> Office / Study</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('office',-1)">−</button>
+                <span class="step-val" id="val-office">0</span>
+                <button class="step-btn" onclick="stepRoom('office',1)">+</button>
+              </div>
+            </div>
+            <button class="btn-setup-done" onclick="confirmRooms()">✓ Confirm &amp; Add Appliances</button>
+          </div>
+        </div>
+        <!-- STEP 1b: School / SME spaces -->
+        <div id="schoolSetup" style="display:none">
+          <div class="room-setup-card">
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🏫</span> Classrooms / Work Areas</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('classrooms',-1)">−</button>
+                <span class="step-val" id="val-classrooms">4</span>
+                <button class="step-btn" onclick="stepRoom('classrooms',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🏢</span> Offices / Admin</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('offices',-1)">−</button>
+                <span class="step-val" id="val-offices">2</span>
+                <button class="step-btn" onclick="stepRoom('offices',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🍽️</span> Canteen / Cafeteria</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('canteen',-1)">−</button>
+                <span class="step-val" id="val-canteen">1</span>
+                <button class="step-btn" onclick="stepRoom('canteen',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🚽</span> Toilets / Bathrooms</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('toilets',-1)">−</button>
+                <span class="step-val" id="val-toilets-sme">2</span>
+                <button class="step-btn" onclick="stepRoom('toilets',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🎤</span> Hall / Assembly</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('hall',-1)">−</button>
+                <span class="step-val" id="val-hall">1</span>
+                <button class="step-btn" onclick="stepRoom('hall',1)">+</button>
+              </div>
+            </div>
+            <div class="room-counter-row">
+              <div class="room-counter-label"><span class="icon">🔬</span> Lab / Server Room</div>
+              <div class="room-stepper">
+                <button class="step-btn" onclick="stepRoom('lab',-1)">−</button>
+                <span class="step-val" id="val-lab">0</span>
+                <button class="step-btn" onclick="stepRoom('lab',1)">+</button>
+              </div>
+            </div>
+            <button class="btn-setup-done" onclick="confirmRooms()">✓ Confirm &amp; Add Appliances</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: Room tabs + add appliances -->
+      <div id="roomAppliancePanel" style="display:none">
+        <div class="room-tabs" id="roomTabs" style="margin-bottom:14px"></div>
+
+        <!-- ADD APPLIANCE for selected room -->
+        <div class="add-section" style="margin-bottom:14px">
+          <div class="section-title">Add to <span id="activeRoomName" style="color:var(--accent)">Room</span></div>
+
+          <!-- QUICK PRESETS -->
+          <div class="appliance-presets" id="presetChips"></div>
+
+          <!-- SEARCH TABS -->
+          <div class="search-tabs">
+            <button class="search-tab active" onclick="switchAddTab('search', this)">&#128269; Search Product</button>
+            <button class="search-tab" onclick="switchAddTab('manual', this)">&#9999;&#65039; Enter Manually</button>
+          </div>
+
+          <!-- TAB: PRODUCT SEARCH -->
+          <div id="tabSearch">
+            <div class="search-row">
+              <input class="input-field" id="productQuery" placeholder="e.g. LG 1.5HP inverter AC, Haier Thermocool 400L fridge..." style="flex:1"
+                onkeydown="if(event.key==='Enter') lookupProduct()"/>
+              <button class="btn-lookup" id="lookupBtn" onclick="lookupProduct()">
+                <span id="lookupBtnText">Look up</span>
+              </button>
+            </div>
+            <div id="lookupResult" style="display:none"></div>
+          </div>
+
+          <!-- TAB: MANUAL ENTRY -->
+          <div id="tabManual" style="display:none">
+            <div class="custom-row">
+              <input class="input-field" id="customName" placeholder="Appliance name" style="flex:1"/>
+              <input class="input-field" id="customWatts" placeholder="Watts" type="number" style="width:80px"/>
+              <button class="btn-add" onclick="addCustom()">+ Add</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Appliances grouped by room -->
+        <div id="applianceList"></div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- RIGHT PANEL -->
+  <div class="panel-right">
+
+    <!-- STATS -->
+    <div>
+      <div class="section-title">Daily Snapshot</div>
+      <div class="summary-grid">
+        <div class="stat-card">
+          <div class="stat-label">Daily Consumption</div>
+          <div class="stat-value" id="statKwh">0.0</div>
+          <div class="stat-sub">kWh/day (running)</div>
+        </div>
+        <div class="stat-card warn">
+          <div class="stat-label">Estimated Daily Cost</div>
+          <div class="stat-value" id="statCost">&#8358;0</div>
+          <div class="stat-sub" id="statCostSub">at Band A rate</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Monthly Projection</div>
+          <div class="stat-value" id="statMonthly">&#8358;0</div>
+          <div class="stat-sub">30-day estimate</div>
+        </div>
+        <div class="stat-card" style="border-color:rgba(91,200,255,0.25)">
+          <div class="stat-label" style="color:var(--blue)">Peak Start Load</div>
+          <div class="stat-value" id="statPeakLoad" style="color:var(--blue)">0W</div>
+          <div class="stat-sub" id="statPeakSub">inverter / gen sizing</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PEAK ALERT -->
+    <div id="peakAlert" style="display:none" class="peak-alert fade-in">
+      <span class="icon">⚠️</span>
+      <span id="peakAlertText"></span>
+    </div>
+
+    <!-- CONSUMPTION BREAKDOWN -->
+    <div class="chart-container" id="breakdownSection" style="display:none">
+      <div class="chart-header">
+        <div class="chart-title">Consumption Breakdown</div>
+      </div>
+      <div class="breakdown-bar" id="breakdownBar"></div>
+      <div class="breakdown-legend" id="breakdownLegend"></div>
+    </div>
+
+    <!-- LOAD SCHEDULE + TOP CONSUMERS (tabbed) -->
+    <div class="chart-container" style="padding:0;overflow:hidden">
+      <div style="display:flex;border-bottom:1px solid var(--border)">
+        <button class="panel-tab active" id="tabBtnSchedule" onclick="switchPanelTab('schedule')">&#128337; Load Schedule</button>
+        <button class="panel-tab" id="tabBtnTop" onclick="switchPanelTab('top')">&#128200; Top Consumers</button>
+      </div>
+
+      <!-- LOAD SCHEDULE -->
+      <div id="panelSchedule" style="padding:20px">
+        <div class="chart-header" style="margin-bottom:16px">
+          <div class="chart-title">24-Hour Load Timeline</div>
+          <div class="chart-legend">
+            <div class="legend-item"><div class="legend-dot" style="background:var(--accent)"></div>Running</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--warn)"></div>Peak hours</div>
+            <div class="legend-item"><div class="legend-dot" style="background:var(--blue)"></div>Start surge</div>
+          </div>
+        </div>
+        <div id="loadScheduleViz" style="min-height:120px">
+          <div class="empty-state" style="padding:24px"><div class="icon">&#128337;</div>Add appliances to see your 24hr load timeline</div>
+        </div>
+        <div id="scheduleInsight" style="display:none;margin-top:14px;padding:10px 12px;background:var(--surface3);border-radius:var(--radius-sm);font-size:12px;color:var(--text2);line-height:1.6"></div>
+      </div>
+
+      <!-- TOP CONSUMERS -->
+      <div id="panelTop" style="padding:20px;display:none">
+        <div class="chart-header" style="margin-bottom:16px">
+          <div class="chart-title">Highest Consumption Appliances</div>
+        </div>
+        <div id="topConsumersList">
+          <div class="empty-state" style="padding:24px"><div class="icon">&#128200;</div>Add appliances to see top consumers</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SMART RECOMMENDATIONS -->
+    <div class="ai-panel">
+      <div class="ai-header">
+        <div class="ai-title">
+          <span>&#10022;</span>
+          Smart Recommendations
+          <span class="ai-badge">POWERED BY CLAUDE</span>
+        </div>
+        <button class="btn-analyze" id="analyzeBtn" onclick="runAnalysis()">Generate Tips</button>
+      </div>
+      <div class="ai-body" id="aiBody">
+        <div class="ai-thinking">
+          <span style="font-size:22px">&#128161;</span>
+          <span>Add appliances and click <strong style="color:var(--text)">Generate Tips</strong> to get personalised cost-saving and efficiency recommendations.</span>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script>
+// ─── STATE ────────────────────────────────────────────────
+let mode = 'household';
+let selectedBand = 'A';
+let appliances = [];
+let activeRoom = null;
+let rooms = [];
+let roomCounts = { bedrooms: 2, living: 1, kitchens: 1, toilets: 1, office: 0,
+                   classrooms: 4, offices: 2, canteen: 1, hall: 1, lab: 0 };
+let roomsConfirmed = false;
+let collapsedRooms = {};
+
+const TARIFF_BANDS = {
+  A: { rate: 225, desc: 'Band A — Min. 20hr supply/day' },
+  B: { rate: 63,  desc: 'Band B — Min. 16hr supply/day' },
+  C: { rate: 50,  desc: 'Band C — Min. 12hr supply/day' },
+  D: { rate: 45,  desc: 'Band D — Min. 8hr supply/day' },
+  E: { rate: 40,  desc: 'Band E — Min. 4hr supply/day' },
+};
+
+const DIESEL_COST_PER_LITRE = 1200;
+const DIESEL_LITRES_PER_KWH = 0.35;
+
+const PRESETS_BY_ROOM = {
+  bedroom: [
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'Ceiling Fan',     watts: 75,   wattsStart: 150,  icon: '🌀' },
+    { name: 'LED TV',          watts: 80,   wattsStart: 80,   icon: '📺' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Phone Charger',   watts: 10,   wattsStart: 10,   icon: '🔋' },
+    { name: 'Laptop',          watts: 65,   wattsStart: 65,   icon: '💻' },
+  ],
+  living: [
+    { name: 'LED TV',          watts: 80,   wattsStart: 80,   icon: '📺' },
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'Ceiling Fan',     watts: 75,   wattsStart: 150,  icon: '🌀' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Home Theatre',    watts: 200,  wattsStart: 200,  icon: '🔊' },
+    { name: 'Decoder/DSTV',    watts: 30,   wattsStart: 30,   icon: '📡' },
+  ],
+  kitchen: [
+    { name: 'Refrigerator',    watts: 150,  wattsStart: 600,  icon: '🧊' },
+    { name: 'Microwave',       watts: 900,  wattsStart: 900,  icon: '🍲' },
+    { name: 'Electric Kettle', watts: 1500, wattsStart: 1500, icon: '☕' },
+    { name: 'Blender',         watts: 400,  wattsStart: 900,  icon: '🫙' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Washing Machine', watts: 500,  wattsStart: 1200, icon: '🫧' },
+  ],
+  toilet: [
+    { name: 'LED Bulb',    watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Water Pump',  watts: 750,  wattsStart: 2200, icon: '💧' },
+    { name: 'Water Heater',watts: 1500, wattsStart: 1500, icon: '🚿' },
+    { name: 'Exhaust Fan', watts: 25,   wattsStart: 60,   icon: '💨' },
+  ],
+  office: [
+    { name: 'Laptop',          watts: 65,   wattsStart: 65,   icon: '💻' },
+    { name: 'Desktop PC',      watts: 200,  wattsStart: 350,  icon: '🖥️' },
+    { name: 'Printer',         watts: 400,  wattsStart: 600,  icon: '🖨️' },
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Phone Charger',   watts: 10,   wattsStart: 10,   icon: '🔋' },
+  ],
+  classroom: [
+    { name: 'Ceiling Fan',     watts: 75,   wattsStart: 150,  icon: '🌀' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Projector',       watts: 300,  wattsStart: 300,  icon: '📽️' },
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'Desktop PC',      watts: 200,  wattsStart: 350,  icon: '🖥️' },
+  ],
+  canteen: [
+    { name: 'Refrigerator',    watts: 150,  wattsStart: 600,  icon: '🧊' },
+    { name: 'Microwave',       watts: 900,  wattsStart: 900,  icon: '🍲' },
+    { name: 'Electric Kettle', watts: 1500, wattsStart: 1500, icon: '☕' },
+    { name: 'Ceiling Fan',     watts: 75,   wattsStart: 150,  icon: '🌀' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Water Dispenser', watts: 500,  wattsStart: 500,  icon: '💧' },
+  ],
+  hall: [
+    { name: 'Ceiling Fan',     watts: 75,   wattsStart: 150,  icon: '🌀' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'PA System',       watts: 500,  wattsStart: 500,  icon: '🎤' },
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'Projector',       watts: 300,  wattsStart: 300,  icon: '📽️' },
+  ],
+  lab: [
+    { name: 'Desktop PC',      watts: 200,  wattsStart: 350,  icon: '🖥️' },
+    { name: 'Air Conditioner', watts: 1100, wattsStart: 2800, icon: '❄️' },
+    { name: 'LED Bulb',        watts: 9,    wattsStart: 9,    icon: '💡' },
+    { name: 'Printer',         watts: 400,  wattsStart: 600,  icon: '🖨️' },
+    { name: 'Server/UPS',      watts: 600,  wattsStart: 600,  icon: '🖧' },
+  ],
+};
+
+const COLORS = ['#7dff6b','#5bc8ff','#f5a623','#ff5b5b','#c084fc','#34d399','#fb923c','#60a5fa','#f472b6','#a3e635'];
+
+// ─── INIT ──────────────────────────────────────────────────
+function init() {
+  renderTariffBands();
+  recalc();
+}
+
+function renderTariffBands() {
+  const grid = document.getElementById('tariffGrid');
+  grid.innerHTML = '';
+  Object.entries(TARIFF_BANDS).forEach(([band, info]) => {
+    const btn = document.createElement('div');
+    btn.className = 'tariff-btn' + (band === selectedBand ? ' active' : '');
+    btn.innerHTML = `${band}<div class="rate">₦${info.rate}/kWh</div>`;
+    btn.onclick = () => { selectedBand = band; renderTariffBands(); updateTariffDesc(); recalc(); };
+    grid.appendChild(btn);
+  });
+  updateTariffDesc();
+}
+
+function updateTariffDesc() {
+  document.getElementById('tariffDesc').textContent = TARIFF_BANDS[selectedBand].desc;
+}
+
+// ─── ROOM SETUP ────────────────────────────────────────────
+function stepRoom(key, delta) {
+  roomCounts[key] = Math.max(0, roomCounts[key] + delta);
+  document.getElementById('val-' + key).textContent = roomCounts[key];
+}
+
+function confirmRooms() {
+  rooms = [];
+  if (mode === 'household') {
+    for (let i = 1; i <= roomCounts.bedrooms; i++)
+      rooms.push({ id: `bed-${i}`, label: roomCounts.bedrooms > 1 ? `Bedroom ${i}` : 'Bedroom', icon: '🛏️', type: 'bedroom' });
+    for (let i = 1; i <= roomCounts.living; i++)
+      rooms.push({ id: `liv-${i}`, label: roomCounts.living > 1 ? `Living Room ${i}` : 'Living Room', icon: '🛋️', type: 'living' });
+    for (let i = 1; i <= roomCounts.kitchens; i++)
+      rooms.push({ id: `kit-${i}`, label: roomCounts.kitchens > 1 ? `Kitchen ${i}` : 'Kitchen', icon: '🍳', type: 'kitchen' });
+    for (let i = 1; i <= roomCounts.toilets; i++)
+      rooms.push({ id: `tlt-${i}`, label: roomCounts.toilets > 1 ? `Bathroom ${i}` : 'Bathroom', icon: '🚽', type: 'toilet' });
+    for (let i = 1; i <= roomCounts.office; i++)
+      rooms.push({ id: `off-${i}`, label: roomCounts.office > 1 ? `Office ${i}` : 'Office', icon: '🏢', type: 'office' });
+  } else {
+    for (let i = 1; i <= roomCounts.classrooms; i++)
+      rooms.push({ id: `cls-${i}`, label: roomCounts.classrooms > 1 ? `Classroom ${i}` : 'Classroom', icon: '🏫', type: 'classroom' });
+    for (let i = 1; i <= roomCounts.offices; i++)
+      rooms.push({ id: `ofc-${i}`, label: roomCounts.offices > 1 ? `Office ${i}` : 'Office', icon: '🏢', type: 'office' });
+    for (let i = 1; i <= roomCounts.canteen; i++)
+      rooms.push({ id: `can-${i}`, label: roomCounts.canteen > 1 ? `Canteen ${i}` : 'Canteen', icon: '🍽️', type: 'canteen' });
+    for (let i = 1; i <= roomCounts.toilets; i++)
+      rooms.push({ id: `tlt-${i}`, label: roomCounts.toilets > 1 ? `Toilet ${i}` : 'Toilets', icon: '🚽', type: 'toilet' });
+    for (let i = 1; i <= roomCounts.hall; i++)
+      rooms.push({ id: `hal-${i}`, label: roomCounts.hall > 1 ? `Hall ${i}` : 'Hall / Assembly', icon: '🎤', type: 'hall' });
+    for (let i = 1; i <= roomCounts.lab; i++)
+      rooms.push({ id: `lab-${i}`, label: roomCounts.lab > 1 ? `Lab ${i}` : 'Lab / Server Room', icon: '🔬', type: 'lab' });
+  }
+
+  if (rooms.length === 0) return;
+
+  roomsConfirmed = true;
+  activeRoom = rooms[0].id;
+
+  document.getElementById('roomSetupPanel').style.display = 'none';
+  document.getElementById('roomAppliancePanel').style.display = 'block';
+  document.getElementById('editRoomsBtn').style.display = 'inline';
+
+  renderRoomTabs();
+  renderPresets();
+  renderAllRoomGroups();
+}
+
+function editRooms() {
+  document.getElementById('roomSetupPanel').style.display = 'block';
+  document.getElementById('roomAppliancePanel').style.display = 'none';
+  document.getElementById('editRoomsBtn').style.display = 'none';
+  roomsConfirmed = false;
+}
+
+function setActiveRoom(roomId) {
+  activeRoom = roomId;
+  renderRoomTabs();
+  renderPresets();
+}
+
+function renderRoomTabs() {
+  const container = document.getElementById('roomTabs');
+  container.innerHTML = '';
+  rooms.forEach(r => {
+    const tab = document.createElement('div');
+    tab.className = 'room-tab' + (r.id === activeRoom ? ' active' : '');
+    tab.textContent = `${r.icon} ${r.label}`;
+    tab.onclick = () => setActiveRoom(r.id);
+    container.appendChild(tab);
+  });
+  const room = rooms.find(r => r.id === activeRoom);
+  if (room) document.getElementById('activeRoomName').textContent = room.label;
+}
+
+function renderPresets() {
+  const room = rooms.find(r => r.id === activeRoom);
+  if (!room) return;
+  const presets = PRESETS_BY_ROOM[room.type] || [];
+  const container = document.getElementById('presetChips');
+  container.innerHTML = '';
+  presets.forEach(p => {
+    const chip = document.createElement('div');
+    chip.className = 'preset-chip';
+    chip.textContent = `${p.icon} ${p.name}`;
+    chip.onclick = () => addAppliance(p.name, p.watts, p.icon, activeRoom, p.wattsStart);
+    container.appendChild(chip);
+  });
+}
+
+// ─── APPLIANCE MANAGEMENT ──────────────────────────────────
+function addAppliance(name, watts, icon = '🔌', roomId, wattsStart) {
+  const existing = appliances.find(a => a.name === name && a.room === roomId);
+  if (existing) { existing.qty++; existing.wattsStart = existing.wattsStart || wattsStart || existing.watts; }
+  else { appliances.push({ id: Date.now(), name, watts, wattsStart: wattsStart || watts, icon, qty: 1, hours: 8, room: roomId }); }
+  renderAllRoomGroups();
+  recalc();
+}
+
+function addCustom() {
+  const name = document.getElementById('customName').value.trim();
+  const watts = parseInt(document.getElementById('customWatts').value);
+  if (!name || !watts || watts <= 0) return;
+  addAppliance(name, watts, '🔌', activeRoom, watts);
+  document.getElementById('customName').value = '';
+  document.getElementById('customWatts').value = '';
+}
+
+function removeAppliance(id) {
+  appliances = appliances.filter(a => a.id !== id);
+  renderAllRoomGroups();
+  recalc();
+}
+
+function updateQty(id, delta) {
+  const a = appliances.find(a => a.id === id);
+  if (!a) return;
+  a.qty = Math.max(1, a.qty + delta);
+  renderAllRoomGroups();
+  recalc();
+}
+
+function updateHours(id, val) {
+  const a = appliances.find(a => a.id === id);
+  if (a) { a.hours = parseFloat(val); recalc(); }
+}
+
+function toggleRoomGroup(roomId) {
+  collapsedRooms[roomId] = !collapsedRooms[roomId];
+  renderAllRoomGroups();
+}
+
+function renderAllRoomGroups() {
+  if (!roomsConfirmed) return;
+  const list = document.getElementById('applianceList');
+  list.innerHTML = '';
+
+  rooms.forEach(room => {
+    const ra = appliances.filter(a => a.room === room.id);
+    const roomKwh = ra.reduce((s, a) => s + (a.watts * a.qty * a.hours / 1000), 0);
+    const isCollapsed = collapsedRooms[room.id];
+    const isActive = room.id === activeRoom;
+
+    const group = document.createElement('div');
+    group.className = 'room-group fade-in' + (isActive ? ' active-room' : '');
+    group.innerHTML = `
+      <div class="room-group-header" onclick="toggleRoomGroup('${room.id}'); setActiveRoom('${room.id}')">
+        <div class="room-group-title">
+          <span>${room.icon}</span><span>${room.label}</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="room-group-meta">${ra.length} appliance${ra.length !== 1 ? 's' : ''} · ${roomKwh.toFixed(1)} kWh/day</span>
+          <span style="color:var(--text3);font-size:12px">${isCollapsed ? '▶' : '▼'}</span>
+        </div>
+      </div>
+      <div class="room-group-body ${isCollapsed ? 'collapsed' : ''}">
+        ${ra.length === 0
+          ? `<div style="color:var(--text3);font-size:12px;padding:8px 4px;text-align:center">No appliances yet — select a preset above</div>`
+          : ra.map(a => `
+            <div class="appliance-item">
+              <div class="appliance-icon">${a.icon}</div>
+              <div class="appliance-info">
+                <div class="appliance-name">${a.name}</div>
+                <div class="appliance-meta">
+                  <span style="color:var(--text2)">${a.watts}W running</span>
+                  ${a.wattsStart && a.wattsStart > a.watts ? `<span style="margin-left:6px;color:var(--blue)">⚡ ${a.wattsStart}W start</span>` : ''}
+                  · ${(a.watts * a.qty * a.hours / 1000).toFixed(2)} kWh/day
+                </div>
+                <div class="hours-row">
+                  <label>Hrs/day</label>
+                  <input type="range" min="0.5" max="24" step="0.5" value="${a.hours}"
+                    oninput="this.nextElementSibling.textContent=this.value+'h'; updateHours(${a.id}, this.value)"/>
+                  <span class="hours-val">${a.hours}h</span>
+                </div>
+              </div>
+              <div class="appliance-controls">
+                <button class="qty-btn" onclick="updateQty(${a.id}, -1)">−</button>
+                <span class="qty-val">${a.qty}</span>
+                <button class="qty-btn" onclick="updateQty(${a.id}, +1)">+</button>
+                <button class="remove-btn" onclick="removeAppliance(${a.id})">×</button>
+              </div>
+            </div>`).join('')
+        }
+      </div>`;
+    list.appendChild(group);
+  });
+}
+
+// ─── CALCULATIONS ──────────────────────────────────────────
+function recalc() {
+  const rate = TARIFF_BANDS[selectedBand].rate;
+  const totalKwh = appliances.reduce((s, a) => s + (a.watts * a.qty * a.hours / 1000), 0);
+  const dailyCost = totalKwh * rate;
+  const monthlyCost = dailyCost * 30;
+
+  document.getElementById('statKwh').textContent = totalKwh.toFixed(2);
+  document.getElementById('statCost').textContent = '₦' + formatNum(Math.round(dailyCost));
+  document.getElementById('statCostSub').textContent = `at Band ${selectedBand} rate`;
+  document.getElementById('statMonthly').textContent = '₦' + formatNum(Math.round(monthlyCost));
+  document.getElementById('statCount').textContent = appliances.reduce((s, a) => s + a.qty, 0);
+
+  // Peak start load = sum of all running watts + extra surge from highest-start appliance
+  // (conservative: assume worst case is all running + one motor starting)
+  const peakMotor = appliances.reduce((max, a) => {
+    const surge = (a.wattsStart || a.watts) - a.watts;
+    return surge > max ? surge : max;
+  }, 0);
+  const peakLoad = Math.round(totalKwh / (totalKwh > 0 ? 1 : 1) * 0 + appliances.reduce((s, a) => s + a.watts * a.qty, 0) + peakMotor);
+  document.getElementById('statPeakLoad').textContent = peakLoad > 0 ? peakLoad + 'W' : '0W';
+  const kva = (peakLoad / 0.8 / 1000).toFixed(1);
+  document.getElementById('statPeakSub').textContent = peakLoad > 0 ? `~${kva} kVA inverter/gen needed` : 'inverter / gen sizing';
+
+  const peakEl = document.getElementById('peakAlert');
+  if (totalKwh > 20) {
+    peakEl.style.display = 'flex';
+    document.getElementById('peakAlertText').textContent =
+      `High consumption detected (${totalKwh.toFixed(1)} kWh/day). Consider staggering AC and pump usage to reduce peak load.`;
+  } else { peakEl.style.display = 'none'; }
+
+  renderBreakdown();
+  renderLoadSchedule();
+  renderTopConsumers();
+}
+
+function renderBreakdown() {
+  const section = document.getElementById('breakdownSection');
+  if (appliances.length === 0 || !roomsConfirmed) { section.style.display = 'none'; return; }
+  section.style.display = 'block';
+
+  const total = appliances.reduce((s, a) => s + (a.watts * a.qty * a.hours / 1000), 0) || 1;
+  const bar = document.getElementById('breakdownBar');
+  const legend = document.getElementById('breakdownLegend');
+  bar.innerHTML = ''; legend.innerHTML = '';
+
+  rooms.forEach((room, i) => {
+    const kwh = appliances.filter(a => a.room === room.id).reduce((s, a) => s + (a.watts * a.qty * a.hours / 1000), 0);
+    if (kwh === 0) return;
+    const pct = (kwh / total * 100).toFixed(1);
+    const color = COLORS[i % COLORS.length];
+    const seg = document.createElement('div');
+    seg.className = 'bar-seg';
+    seg.style.cssText = `width:${pct}%;background:${color}`;
+    bar.appendChild(seg);
+    const li = document.createElement('div');
+    li.className = 'bl-item';
+    li.innerHTML = `<div class="bl-dot" style="background:${color}"></div>${room.icon} ${room.label} <span style="color:var(--text3);margin-left:4px">${pct}%</span>`;
+    legend.appendChild(li);
+  });
+}
+
+// ─── PANEL TAB SWITCHER ────────────────────────────────────
+function switchPanelTab(tab) {
+  document.getElementById('panelSchedule').style.display = tab === 'schedule' ? 'block' : 'none';
+  document.getElementById('panelTop').style.display      = tab === 'top'      ? 'block' : 'none';
+  document.getElementById('tabBtnSchedule').classList.toggle('active', tab === 'schedule');
+  document.getElementById('tabBtnTop').classList.toggle('active', tab === 'top');
+}
+
+// ─── LOAD SCHEDULE ─────────────────────────────────────────
+function renderLoadSchedule() {
+  const viz = document.getElementById('loadScheduleViz');
+  const insight = document.getElementById('scheduleInsight');
+  if (appliances.length === 0) {
+    viz.innerHTML = '<div class="empty-state" style="padding:24px"><div class="icon">&#128337;</div>Add appliances to see your 24hr load timeline</div>';
+    insight.style.display = 'none';
+    return;
+  }
+
+  // Hour labels row
+  const HOURS = ['12a','3a','6a','9a','12p','3p','6p','9p','12a'];
+  let html = `<div class="hour-labels"><div></div><div class="hour-ticks">${HOURS.map(h=>`<span class="hour-tick">${h}</span>`).join('')}</div></div>`;
+  html += '<div class="schedule-grid">';
+
+  const rate = TARIFF_BANDS[selectedBand].rate;
+  // compute per-hour load across all 24hrs
+  const hourlyLoad = new Array(24).fill(0);
+
+  appliances.forEach(a => {
+    // distribute hours of use starting from a sensible default start time based on appliance type
+    const startHour = guessStartHour(a.name);
+    for (let h = 0; h < Math.floor(a.hours); h++) {
+      hourlyLoad[(startHour + h) % 24] += a.watts * a.qty;
+    }
+  });
+
+  const maxLoad = Math.max(...hourlyLoad, 1);
+  const peakHour = hourlyLoad.indexOf(maxLoad);
+
+  appliances.forEach(a => {
+    const startHour = guessStartHour(a.name);
+    const endHour = (startHour + Math.floor(a.hours)) % 24;
+    const startPct = (startHour / 24) * 100;
+    const widthPct = (Math.min(a.hours, 24) / 24) * 100;
+    const isHighLoad = a.watts * a.qty > 500;
+    const hasSurge = a.wattsStart && a.wattsStart > a.watts;
+    const color = isHighLoad ? 'var(--warn)' : 'var(--accent)';
+    const room = rooms.find(r => r.id === a.room);
+    const label = `${a.icon} ${a.name}${room ? ' · ' + room.label : ''}`;
+
+    html += `<div class="schedule-row">
+      <div class="schedule-label" title="${label}">${a.icon} ${a.name}</div>
+      <div class="schedule-track" title="${label} — ${a.hours}h/day from ${startHour}:00">
+        <div class="schedule-seg" style="left:${startPct}%;width:${widthPct}%;background:${color};opacity:0.75"></div>
+        ${hasSurge ? `<div class="schedule-seg" style="left:${startPct}%;width:1.5%;background:var(--blue);opacity:0.9" title="Startup surge ${a.wattsStart}W"></div>` : ''}
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+  viz.innerHTML = html;
+
+  // Insight line
+  const peakLabel = peakHour < 12 ? `${peakHour || 12}${peakHour < 12 ? 'am' : 'pm'}` : `${peakHour === 12 ? 12 : peakHour - 12}pm`;
+  const peakKw = (maxLoad / 1000).toFixed(1);
+  insight.style.display = 'block';
+  insight.innerHTML = `&#9889; Peak load is <strong style="color:var(--warn)">${peakKw} kW</strong> around <strong style="color:var(--warn)">${peakLabel}</strong>. 
+  High-draw appliances (AC, pump, iron) are shown in amber. Blue lines indicate motor startup surges. 
+  Shifting heavy loads away from your peak window can reduce generator strain and improve inverter battery life.`;
+}
+
+function guessStartHour(name) {
+  const n = name.toLowerCase();
+  if (n.includes('ac') || n.includes('air con') || n.includes('fan')) return 18; // evening
+  if (n.includes('kettle') || n.includes('toaster')) return 7;                   // morning
+  if (n.includes('iron')) return 8;
+  if (n.includes('pump') || n.includes('water')) return 6;                       // early morning
+  if (n.includes('tv') || n.includes('decoder') || n.includes('theatre')) return 19; // evening
+  if (n.includes('laptop') || n.includes('pc') || n.includes('desktop')) return 9;
+  if (n.includes('fridge') || n.includes('refrig')) return 0;                    // always on
+  if (n.includes('light') || n.includes('bulb')) return 18;
+  if (n.includes('microwave')) return 12;
+  if (n.includes('washing')) return 9;
+  return 8; // default morning
+}
+
+// ─── TOP CONSUMERS ─────────────────────────────────────────
+function renderTopConsumers() {
+  const el = document.getElementById('topConsumersList');
+  if (appliances.length === 0) {
+    el.innerHTML = '<div class="empty-state" style="padding:24px"><div class="icon">&#128200;</div>Add appliances to see top consumers</div>';
+    return;
+  }
+  const rate = TARIFF_BANDS[selectedBand].rate;
+  const sorted = [...appliances]
+    .map(a => ({
+      ...a,
+      kwh: a.watts * a.qty * a.hours / 1000,
+      cost: a.watts * a.qty * a.hours / 1000 * rate,
+      room: rooms.find(r => r.id === a.room)
+    }))
+    .sort((a, b) => b.kwh - a.kwh);
+
+  const maxKwh = sorted[0]?.kwh || 1;
+  const COLORS_TOP = ['#ff5b5b','#f5a623','#7dff6b','#5bc8ff','#c084fc'];
+
+  el.innerHTML = sorted.slice(0, 8).map((a, i) => {
+    const pct = (a.kwh / maxKwh * 100).toFixed(0);
+    const color = COLORS_TOP[Math.min(i, COLORS_TOP.length - 1)];
+    return `<div class="top-consumer-row">
+      <div class="top-consumer-header">
+        <div class="top-consumer-name">
+          <span>${a.icon}</span>
+          <span>${a.name}</span>
+          ${a.room ? `<span class="top-consumer-location">${a.room.icon} ${a.room.label}</span>` : ''}
+        </div>
+        <div>
+          <span class="top-consumer-kwh">${a.kwh.toFixed(2)} kWh</span>
+          <span class="top-consumer-cost"> · ₦${formatNum(Math.round(a.cost * 30))}/mo</span>
+        </div>
+      </div>
+      <div class="top-bar-track">
+        <div class="top-bar-fill" style="width:${pct}%;background:${color}"></div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ─── MODE SWITCH ───────────────────────────────────────────
+function setMode(m) {
+  mode = m;
+  document.querySelectorAll('.mode-btn').forEach((b, i) => {
+    b.classList.toggle('active', (i === 0 && m === 'household') || (i === 1 && m === 'school'));
+  });
+  document.getElementById('schoolSources').style.display = m === 'school' ? 'block' : 'none';
+  // Switch setup panel if rooms not yet confirmed
+  if (!roomsConfirmed) {
+    document.getElementById('householdSetup').style.display = m === 'household' ? 'block' : 'none';
+    document.getElementById('schoolSetup').style.display   = m === 'school'     ? 'block' : 'none';
+    document.getElementById('roomSetupLabel').textContent   = m === 'household'  ? 'House Setup' : 'Space Setup';
+  }
+  recalc();
+}
+
+// ─── AI ANALYSIS ───────────────────────────────────────────
+async function runAnalysis() {
+  if (appliances.length === 0) {
+    showAI('<em style="color:var(--text3)">Please add at least one appliance first.</em>');
+    return;
+  }
+  const btn = document.getElementById('analyzeBtn');
+  btn.disabled = true; btn.textContent = 'Analysing…';
+  document.getElementById('aiBody').innerHTML = `<div class="ai-thinking"><div class="ai-dots"><span></span><span></span><span></span></div>Analysing your energy profile…</div>`;
+
+  const rate = TARIFF_BANDS[selectedBand].rate;
+  const totalKwh = appliances.reduce((s, a) => s + (a.watts * a.qty * a.hours / 1000), 0);
+  const dailyCost = totalKwh * rate;
+
+  const roomSummary = rooms.map(room => {
+    const ra = appliances.filter(a => a.room === room.id);
+    if (ra.length === 0) return null;
+    return `${room.label}:\n` + ra.map(a => `    - ${a.qty}x ${a.name} (${a.watts}W, ${a.hours}h/day)`).join('\n');
+  }).filter(Boolean).join('\n\n');
+
+  let schoolContext = '';
+  if (mode === 'school') {
+    const gridH = document.getElementById('gridHours')?.value || 6;
+    const genH  = document.getElementById('genHours')?.value || 8;
+    const solKW = document.getElementById('solarKW')?.value || 3;
+    schoolContext = `\n\nEnergy Sources: Grid ${gridH}hrs/day, Generator ${genH}hrs/day, Solar ${solKW}kW`;
+  }
+
+  const topConsumer = [...appliances].sort((a,b)=>(b.watts*b.qty*b.hours)-(a.watts*a.qty*a.hours))[0];
+  const topRoom = topConsumer ? rooms.find(r=>r.id===topConsumer?.room) : null;
+
+  const prompt = `You are LoadIQ, an AI energy advisor for ${mode === 'household' ? 'Nigerian households' : 'Nigerian schools and SMEs'}.
+
+Profile:
+- Tariff Band ${selectedBand} at ₦${rate}/kWh
+- ${totalKwh.toFixed(2)} kWh/day · ₦${Math.round(dailyCost).toLocaleString()}/day · ₦${Math.round(dailyCost*30).toLocaleString()}/month
+- Peak start load: ${document.getElementById('statPeakLoad').textContent}
+- Highest consumer: ${topConsumer ? topConsumer.name + ' in ' + (topRoom?.label || 'unknown room') + ' (' + (topConsumer.watts*topConsumer.qty*topConsumer.hours/1000).toFixed(2) + ' kWh/day)' : 'none'}${schoolContext}
+
+Appliances by room:
+${roomSummary || 'No appliances logged yet.'}
+
+Return EXACTLY 4 recommendations as a JSON array. No markdown, no extra text. Each object must have:
+- "type": one of "saving", "efficiency", "safety", "schedule"
+- "title": short action title (max 6 words)
+- "body": 1-2 sentence practical advice, Nigerian-context-aware
+- "saving": estimated monthly naira saving or empty string if not quantifiable
+- "icon": a single relevant emoji
+
+Example format:
+[{"type":"saving","title":"Reduce AC runtime by 2hrs","body":"...","saving":"₦4,500/month","icon":"❄️"}]`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await response.json();
+    let text = data.content?.map(b => b.text || '').join('') || '[]';
+    text = text.replace(/```json|```/g, '').trim();
+    let recs;
+    try { recs = JSON.parse(text); } catch(e) { recs = null; }
+    if (!recs || !Array.isArray(recs)) {
+      showAI('<span style="color:var(--text2)">Could not parse recommendations. Try again.</span>');
+    } else {
+      const typeColor = { saving: 'var(--accent)', efficiency: 'var(--blue)', safety: 'var(--danger)', schedule: 'var(--warn)' };
+      const cards = recs.map(r => `
+        <div class="rec-card ${r.type === 'efficiency' ? 'blue' : r.type === 'schedule' ? 'warn' : r.type === 'safety' ? '' : ''}">
+          <div class="rec-card-title" style="color:${typeColor[r.type]||'var(--accent)'}">
+            <span>${r.icon}</span>${r.title}
+          </div>
+          <div class="rec-card-body">${r.body}</div>
+          ${r.saving ? `<div class="rec-saving">&#127881; Est. saving: ${r.saving}</div>` : ''}
+        </div>`).join('');
+      showAI(`<div class="rec-cards">${cards}</div>`);
+    }
+  } catch(e) {
+    showAI(`<span style="color:var(--danger)">Unable to connect to AI. Please check your connection.</span>`);
+  }
+  btn.disabled = false; btn.textContent = 'Re-analyse';
+}
+
+function showAI(html) {
+  document.getElementById('aiBody').innerHTML = `<div class="ai-content fade-in">${html}</div>`;
+}
+
+
+// ─── ADD TAB SWITCHER ──────────────────────────────────────
+function switchAddTab(tab, el) {
+  document.querySelectorAll('.search-tab').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  document.getElementById('tabSearch').style.display = tab === 'search' ? 'block' : 'none';
+  document.getElementById('tabManual').style.display  = tab === 'manual'  ? 'block' : 'none';
+  if (tab === 'search') {
+    document.getElementById('lookupResult').style.display = 'none';
+    document.getElementById('productQuery').value = '';
+  }
+}
+
+// ─── PRODUCT LOOKUP ────────────────────────────────────────
+let pendingLookup = null;
+
+async function lookupProduct() {
+  const query = document.getElementById('productQuery').value.trim();
+  if (!query) return;
+  const btn = document.getElementById('lookupBtn');
+  const resultBox = document.getElementById('lookupResult');
+  btn.disabled = true;
+  document.getElementById('lookupBtnText').textContent = '...';
+  resultBox.style.display = 'block';
+  resultBox.innerHTML = `<div class="lookup-thinking"><div class="ai-dots"><span></span><span></span><span></span></div>Searching Nigerian market data for "${query}"…</div>`;
+
+  const prompt = `You are an appliance wattage expert with deep knowledge of the Nigerian consumer electronics market.
+A Nigerian user is trying to find the wattage of this appliance: "${query}"
+Your job:
+1. Identify the most likely product sold in Nigeria matching this description (consider brands popular in Nigeria: LG, Samsung, Haier Thermocool, Nexus, Scanfrost, Polystar, Midea, Hisense, Panasonic, etc.)
+2. Return the typical wattage for this specific type/model in Nigeria
+3. Rate your confidence: high (you know this well), medium (reasonable estimate), low (generic estimate)
+Respond in this EXACT JSON format only, no markdown, no extra text:
+{"found":true,"name":"product name","category":"category","icon":"emoji","watts_typical":1100,"watts_start":2200,"watts_min":900,"watts_max":1400,"confidence":"high","detail":"brief detail about running and starting wattage","nigeria_note":"brief Nigeria-specific note"}
+If not found or too vague respond:
+{"found":false,"message":"Brief reason and what info would help"}`;
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 500, messages: [{ role: 'user', content: prompt }] })
+    });
+    const data = await response.json();
+    let text = data.content?.map(b => b.text || '').join('') || '';
+    text = text.replace(/```json|```/g, '').trim();
+    const result = JSON.parse(text);
+    pendingLookup = result;
+    renderLookupResult(result, query);
+  } catch(e) {
+    resultBox.innerHTML = `<div class="lookup-card error"><div class="lookup-header">&#9888; Could not complete search</div><div class="lookup-body" style="font-size:12px;color:var(--text2)">Check your connection or try the manual entry tab.</div></div>`;
+  }
+  btn.disabled = false;
+  document.getElementById('lookupBtnText').textContent = 'Look up';
+}
+
+function renderLookupResult(result, query) {
+  const resultBox = document.getElementById('lookupResult');
+  if (!result.found) {
+    resultBox.innerHTML = `<div class="lookup-card not-found"><div class="lookup-header">&#128269; No exact match found</div><div class="lookup-body"><div style="font-size:12px;color:var(--text2);margin-bottom:10px">${result.message}</div><button class="btn-edit-watts" style="width:100%" onclick="switchAddTab('manual', document.querySelectorAll('.search-tab')[1])">Enter wattage manually instead</button></div></div>`;
+    return;
+  }
+  const confidenceColor = result.confidence === 'high' ? '#7dff6b' : result.confidence === 'medium' ? '#f5a623' : '#ff5b5b';
+  const confidencePct   = result.confidence === 'high' ? 92 : result.confidence === 'medium' ? 65 : 35;
+  const confidenceLabel = result.confidence === 'high' ? 'High confidence' : result.confidence === 'medium' ? 'Medium confidence' : 'Low confidence — verify if possible';
+  const room = rooms.find(r => r.id === activeRoom);
+  resultBox.innerHTML = `
+    <div class="lookup-card found">
+      <div class="lookup-header">&#10003; Product identified</div>
+      <div class="lookup-body">
+        <div class="lookup-result-row">
+          <div class="lookup-appliance-info">
+            <div class="lookup-name">${result.icon || '🔌'} ${result.name}</div>
+            <div class="lookup-detail">${result.detail}</div>
+            ${result.nigeria_note ? `<div class="lookup-detail" style="margin-top:4px;color:var(--accent);opacity:0.8">&#127475;&#127468; ${result.nigeria_note}</div>` : ''}
+          </div>
+          <div class="lookup-watt-badge">${result.watts_typical}W<small>${result.watts_min}–${result.watts_max}W range</small>${result.watts_start && result.watts_start > result.watts_typical ? `<small style="color:var(--blue);margin-top:2px">&#9889; ${result.watts_start}W start</small>` : ''}</div>
+        </div>
+        <div class="lookup-confidence">
+          <span>${confidenceLabel}</span>
+          <div class="confidence-bar"><div class="confidence-fill" style="width:${confidencePct}%;background:${confidenceColor}"></div></div>
+        </div>
+        <div id="wattsOverrideArea"></div>
+        <div class="lookup-actions">
+          <button class="btn-confirm-add" onclick="confirmLookupAdd()">+ Add to ${room?.label || 'Room'}</button>
+          <button class="btn-edit-watts" onclick="showWattsOverride()">Edit watts</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function showWattsOverride() {
+  if (!pendingLookup) return;
+  document.getElementById('wattsOverrideArea').innerHTML = `<div class="watts-override-row"><label>Override watts:</label><input class="input-field" id="wattsOverride" type="number" value="${pendingLookup.watts_typical}" style="width:90px"/><button class="btn-edit-watts" onclick="applyWattsOverride()">Apply</button></div>`;
+}
+
+function applyWattsOverride() {
+  const val = parseInt(document.getElementById('wattsOverride').value);
+  if (val > 0 && pendingLookup) {
+    pendingLookup.watts_typical = val;
+    const badge = document.querySelector('.lookup-watt-badge');
+    if (badge) badge.innerHTML = `${val}W<small>manually set</small>`;
+  }
+}
+
+function confirmLookupAdd() {
+  if (!pendingLookup) return;
+  const ws = pendingLookup.watts_start || pendingLookup.watts_typical;
+  addAppliance(pendingLookup.name, pendingLookup.watts_typical, pendingLookup.icon || '🔌', activeRoom, ws);
+  document.getElementById('productQuery').value = '';
+  document.getElementById('lookupResult').style.display = 'none';
+  pendingLookup = null;
+}
+
+function formatNum(n) { return n.toLocaleString('en-NG'); }
+
+init();
+</script>
+</body>
+</html>
